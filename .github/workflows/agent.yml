@@ -9,7 +9,8 @@ on:
         required: true
         type: string
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
   group: sudhaar-run-${{ inputs.run_id }}
