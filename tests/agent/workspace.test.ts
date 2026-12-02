@@ -1,4 +1,4 @@
-import { readFile, symlink, writeFile } from "node:fs/promises";
+import { lstat, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { Workspace } from "../../packages/agent/src/workspace";
@@ -62,6 +62,19 @@ describe("workspace", () => {
     const ws = await Workspace.open(root);
     await expect(ws.read("link/passwd")).rejects.toThrow(/symbolic link/);
     expect(await ws.list()).not.toContain("link");
+  });
+
+    it.skipIf(process.platform === "win32")("never writes through a symbolic link planted by the tests", async () => {
+    const outside = await makeRepo({ "victim.txt": "safe" });
+    const ws = await Workspace.open(await makeRepo(calculatorRepo));
+    await ws.edit("src/math.js", "a - b", "a + b");
+    await rm(path.join(ws.root, "src"), { recursive: true });
+    await symlink(outside, path.join(ws.root, "src"));
+    await ws.reconcile();
+    expect(await readFile(path.join(outside, "victim.txt"), "utf8")).toBe("safe");
+    await expect(readFile(path.join(outside, "math.js"), "utf8")).rejects.toThrow();
+    expect((await lstat(path.join(ws.root, "src"))).isDirectory()).toBe(true);
+    expect(await readFile(path.join(ws.root, "src/math.js"), "utf8")).toContain("a + b");
   });
 
   it("reconciles files that tests tampered with", async () => {

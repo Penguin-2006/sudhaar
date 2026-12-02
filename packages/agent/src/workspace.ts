@@ -237,12 +237,23 @@ export class Workspace {
     return { path: rel };
   }
 
+    private async removeSymlinksOnPath(repoPath: string) {
+    let cursor = this.root;
+    for (const part of repoPath.split("/")) {
+      cursor = path.join(cursor, part);
+      const info = await lstat(cursor).catch(() => null);
+      if (!info) return;
+      if (info.isSymbolicLink()) {
+        await unlink(cursor);
+        return;
+      }
+    }
+  }
+
   async reconcile() {
     for (const [rel, content] of this.current) {
       const abs = path.join(this.root, rel);
-      await this.assertNoSymlinks(rel).catch(async () => {
-        await rm(abs, { force: true });
-      });
+      await this.removeSymlinksOnPath(rel);
       if (content === null) {
         await rm(abs, { force: true });
       } else {

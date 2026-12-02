@@ -122,7 +122,7 @@ export async function sweepStaleRuns() {
     .from(runs)
     .where(or(and(eq(runs.status, "queued"), lt(runs.createdAt, queuedCutoff)), and(eq(runs.status, "running"), lt(runs.claimedAt, runningCutoff))));
   for (const run of stale) {
-    await failRun(run.id, run.status === "queued" ? "No worker picked up this run within 20 minutes." : "The worker stopped reporting for over 75 minutes.");
+    await failRun(run.id, run.status === "queued" ? "No worker picked up this run within 20 minutes." : "The worker did not finish within 75 minutes.");
   }
   return stale.length;
 }

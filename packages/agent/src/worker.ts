@@ -24,8 +24,8 @@ async function main() {
   const repoDir = path.join(dir, "repo");
   let buffer: ReturnType<typeof createEventBuffer> | null = null;
   try {
-    const settings = readSettings();
     const claim = await api.claim();
+    const settings = readSettings();
     buffer = createEventBuffer(api);
     const events = buffer;
     const sink = (event: Omit<AgentEvent, "at">) => {
