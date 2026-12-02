@@ -78,7 +78,7 @@ export async function runCoder(
       steps += result.steps.length;
       usage.inputTokens += result.totalUsage.inputTokens ?? 0;
       usage.outputTokens += result.totalUsage.outputTokens ?? 0;
-      lastText = result.text.trim();
+      lastText = cleanSummary(result.text);
     } catch (error) {
       if (!isToolCallFormatError(error)) throw error;
       messages = [...messages, ...progress];
@@ -130,4 +130,14 @@ export async function runReviewer(
     usage: result.totalUsage,
     steps: result.steps.length,
   };
+}
+
+
+function cleanSummary(text: string) {
+  const trimmed = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  try {
+    const parsed = JSON.parse(trimmed) as { summary?: unknown };
+    if (parsed && typeof parsed === "object" && typeof parsed.summary === "string") return parsed.summary.trim();
+  } catch {}
+  return text.trim();
 }

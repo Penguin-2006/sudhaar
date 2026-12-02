@@ -133,4 +133,20 @@ describe("coder nudges", () => {
     expect(result.summary).toBe("add() now adds; tests pass.");
     expect(events.some((e) => e.message.includes("paused"))).toBe(false);
   });
+    it("unwraps a summary the model wrote as JSON text", async () => {
+    const { workspace, sandbox, sink } = await setup();
+    const reply = {
+      content: [{ type: "text" as const, text: '{\n  "summary": "Fixed add()."\n}' }],
+      finishReason: { unified: "stop" as const, raw: "stop" },
+      usage: { inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 5, text: 5, reasoning: 0 } },
+      warnings: [],
+    };
+    const model = scriptedModel([
+      toolCall("edit_file", { path: "src/math.js", oldText: "return a - b;", newText: "return a + b;" }),
+      toolCall("run_tests", {}),
+      reply as unknown as ReturnType<typeof toolCall>,
+    ]);
+    const result = await solveIssue({ issue, workspace, sandbox, coder: handleFor(model), mode: "single", maxSteps: 10, sink, runBaseline: false });
+    expect(result.summary).toBe("Fixed add().");
+  });
 });
