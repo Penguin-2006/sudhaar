@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseCSV } from "../../src/csv.js";
+test("plain", () => assert.deepEqual(parseCSV("a,b\n1,2\n"), [["a", "b"], ["1", "2"]]));
+test("quoted comma", () => assert.deepEqual(parseCSV('id,name,city\n1,"Sharma, Mahi",Delhi'), [["id", "name", "city"], ["1", "Sharma, Mahi", "Delhi"]]));
+const q = '"';
+test("escaped quote", () => assert.deepEqual(parseCSV("x\n" + q + "say " + q + q + "hi" + q + q + q), [["x"], ["say " + q + "hi" + q]]));
+test("newline in quotes", () => assert.deepEqual(parseCSV('a,b\n"line1\nline2",z'), [["a", "b"], ["line1\nline2", "z"]]));
+test("crlf", () => assert.deepEqual(parseCSV("a,b\r\n1,2\r\n"), [["a", "b"], ["1", "2"]]));
+test("empty fields", () => assert.deepEqual(parseCSV("a,,c"), [["a", "", "c"]]));

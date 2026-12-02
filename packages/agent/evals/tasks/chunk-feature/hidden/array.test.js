@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { chunk, unique } from "../../src/array.js";
+test("chunks", () => assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]));
+test("exact", () => assert.deepEqual(chunk([1, 2, 3, 4], 2), [[1, 2], [3, 4]]));
+test("empty", () => assert.deepEqual(chunk([], 3), []));
+test("bigger size", () => assert.deepEqual(chunk([1], 5), [[1]]));
+test("invalid size", () => { for (const s of [0, -1, 1.5, NaN]) assert.throws(() => chunk([1], s), RangeError); });
+test("no mutation", () => { const a = [1, 2, 3]; chunk(a, 2); assert.deepEqual(a, [1, 2, 3]); });
+test("existing", () => assert.deepEqual(unique([2, 2]), [2]));

@@ -1,0 +1,44 @@
+name: Sudhaar agent
+run-name: Sudhaar run ${{ inputs.run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run id created by the Sudhaar app
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: sudhaar-run-${{ inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:agent
+      - name: Run the coding agent
+        env:
+          SUDHAAR_RUN_ID: ${{ inputs.run_id }}
+          SUDHAAR_API_URL: ${{ vars.SUDHAAR_API_URL }}
+          WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+          SUDHAAR_MODEL: ${{ vars.SUDHAAR_MODEL }}
+          SUDHAAR_FALLBACK_MODEL: ${{ vars.SUDHAAR_FALLBACK_MODEL }}
+          SUDHAAR_REVIEWER_MODEL: ${{ vars.SUDHAAR_REVIEWER_MODEL }}
+          SUDHAAR_REASONING: ${{ vars.SUDHAAR_REASONING }}
+          SUDHAAR_MAX_MINUTES: "50"
+        run: node packages/agent/dist/worker.js

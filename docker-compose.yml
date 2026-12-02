@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: sudhaar
+      POSTGRES_PASSWORD: sudhaar
+      POSTGRES_DB: sudhaar
+    ports:
+      - "5435:5432"
+    volumes:
+      - sudhaar-pg:/var/lib/postgresql/data
+
+volumes:
+  sudhaar-pg:

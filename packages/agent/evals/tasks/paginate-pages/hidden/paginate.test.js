@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { paginate } from "../../src/paginate.js";
+const items = Array.from({ length: 20 }, (_, i) => i);
+test("exact multiple", () => { const r = paginate(items, 2, 10); assert.equal(r.totalPages, 2); assert.equal(r.hasNext, false); });
+test("partial", () => assert.equal(paginate(items.slice(0, 15), 1, 10).totalPages, 2));
+test("remainder", () => assert.equal(paginate([...items, 20], 1, 10).totalPages, 3));
+test("empty list", () => { const r = paginate([], 1, 10); assert.equal(r.totalPages, 0); assert.deepEqual(r.items, []); assert.equal(r.hasNext, false); });
+test("past the end", () => assert.deepEqual(paginate(items, 5, 10).items, []));
+test("bad page", () => assert.throws(() => paginate(items, 0, 10), RangeError));

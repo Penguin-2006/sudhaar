@@ -1,0 +1,13 @@
+node_modules/
+.next/
+dist/
+packages/agent/dist/
+eval-results/
+sudhaar.patch
+.env
+.env.*
+!.env.example
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+.vercel

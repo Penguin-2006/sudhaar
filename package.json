@@ -1,0 +1,47 @@
+{
+  "name": "sudhaar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/agent"
+  ],
+  "scripts": {
+    "build:agent": "npm run build -w @sudhaar/agent",
+    "dev": "npm run build:agent && next dev",
+    "build": "npm run build:agent && next build",
+    "start": "next start",
+    "typecheck": "npm run build:agent && next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "worker": "node --env-file-if-exists=.env packages/agent/dist/worker.js",
+    "solve": "node --env-file-if-exists=.env packages/agent/dist/solve.js",
+    "eval": "tsx --env-file-if-exists=.env packages/agent/evals/run.ts"
+  },
+  "dependencies": {
+    "@octokit/auth-app": "^8.3.1",
+    "@octokit/rest": "^22.0.1",
+    "@sudhaar/agent": "*",
+    "better-auth": "^1.7.29",
+    "diff": "^9.0.0",
+    "drizzle-orm": "^0.45.4",
+    "next": "^16.4.6",
+    "postgres": "^4.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "dotenv": "^18.0.10",
+    "drizzle-kit": "^0.31.11",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

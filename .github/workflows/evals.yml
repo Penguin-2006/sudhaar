@@ -1,0 +1,52 @@
+name: Evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      modes:
+        description: Comma-separated modes to compare
+        default: single,reviewer
+        type: string
+      tasks:
+        description: Comma-separated task names (empty for all)
+        default: ""
+        type: string
+      repeat:
+        description: Attempts per task
+        default: "1"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Run evals
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GOOGLE_GENERATIVE_AI_API_KEY: ${{ secrets.GOOGLE_GENERATIVE_AI_API_KEY }}
+          SUDHAAR_MODEL: ${{ vars.SUDHAAR_MODEL }}
+          SUDHAAR_FALLBACK_MODEL: ${{ vars.SUDHAAR_FALLBACK_MODEL }}
+          SUDHAAR_REVIEWER_MODEL: ${{ vars.SUDHAAR_REVIEWER_MODEL }}
+          SUDHAAR_REASONING: ${{ vars.SUDHAAR_REASONING }}
+          MODES: ${{ inputs.modes }}
+          TASKS: ${{ inputs.tasks }}
+          REPEAT: ${{ inputs.repeat }}
+        run: |
+          args=(--modes "$MODES" --repeat "$REPEAT")
+          if [ -n "$TASKS" ]; then args+=(--tasks "$TASKS"); fi
+          npx tsx packages/agent/evals/run.ts "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: eval-results/

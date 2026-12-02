@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sudhaar
+          POSTGRES_PASSWORD: sudhaar
+          POSTGRES_DB: sudhaar_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sudhaar"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://sudhaar:sudhaar@localhost:5432/sudhaar_test
+      BETTER_AUTH_SECRET: ci-only-placeholder-secret-not-used-anywhere-else
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run eval -- --check
+      - run: npm run db:migrate
+      - run: npm run build
+      - run: npx tsx scripts/e2e.ts
