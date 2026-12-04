@@ -132,6 +132,12 @@ export async function solveIssue(options: SolveOptions): Promise<SolveResult> {
       } catch (error) {
         if (options.abortSignal?.aborted) throw error;
         sink({ agent: "reviewer", kind: "error", message: "Reviewer failed; keeping the coder's patch", detail: (error as Error).message });
+        if (review) {
+          review = {
+            ...review,
+            feedback: `The reviewer failed in round ${round}, after the coder revised the patch, so this feedback is from round ${review.rounds} and may already be addressed.\n\n${review.feedback}`,
+          };
+        }
         break;
       }
       track(reviewerHandle, reviewed.usage, reviewed.steps);

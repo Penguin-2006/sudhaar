@@ -1,3 +1,4 @@
+import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { solveIssue, type SolveResult } from "../../packages/agent/src/pipeline";
 import { ProcessSandbox, detectCommands } from "../../packages/agent/src/sandbox";
@@ -148,5 +149,41 @@ describe("coder nudges", () => {
     ]);
     const result = await solveIssue({ issue, workspace, sandbox, coder: handleFor(model), mode: "single", maxSteps: 10, sink, runBaseline: false });
     expect(result.summary).toBe("Fixed add().");
+  });
+  it("marks round-one feedback as possibly outdated when the reviewer fails in round two", async () => {
+    const { workspace, sandbox, events, sink } = await setup();
+    const coder = scriptedModel([
+      toolCall("edit_file", { path: "src/math.js", oldText: "return a - b;", newText: "return a + b;" }),
+      toolCall("finish", { summary: "Fixed add." }),
+      toolCall("write_file", { path: "test/extra.test.js", content: 'import test from "node:test";\ntest("x", () => {});\n' }),
+      toolCall("finish", { summary: "Added a test." }),
+    ]);
+    let reviews = 0;
+    const reviewer = new MockLanguageModelV4({
+      provider: "mock",
+      modelId: "openai/gpt-oss-120b",
+      doGenerate: async () => {
+        reviews += 1;
+        if (reviews === 1) return toolCall("submit_review", { verdict: "request_changes", feedback: "Add a test." });
+        throw new Error("provider unavailable");
+      },
+    });
+    const result = await solveIssue({
+      issue,
+      workspace,
+      sandbox,
+      coder: handleFor(coder),
+      reviewer: handleFor(reviewer),
+      mode: "reviewer",
+      maxSteps: 10,
+      sink,
+      runBaseline: false,
+      maxRetries: 0,
+    });
+    expect(result.outcome).toBe("changes");
+    expect(result.review).toMatchObject({ verdict: "request_changes", rounds: 1 });
+    expect(result.review?.feedback).toContain("may already be addressed");
+    expect(result.review?.feedback).toContain("Add a test.");
+    expect(events.some((e) => e.message === "Reviewer failed; keeping the coder's patch")).toBe(true);
   });
 });
