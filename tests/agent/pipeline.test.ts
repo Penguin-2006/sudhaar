@@ -186,4 +186,45 @@ describe("coder nudges", () => {
     expect(result.review?.feedback).toContain("Add a test.");
     expect(events.some((e) => e.message === "Reviewer failed; keeping the coder's patch")).toBe(true);
   });
+  it("tells the coder which files it has changed, even after old output is trimmed", async () => {
+    const { workspace, sandbox, sink } = await setup();
+    const model = scriptedModel([
+      toolCall("edit_file", { path: "src/math.js", oldText: "return a - b;", newText: "return a + b;" }),
+      toolCall("run_tests", {}),
+      toolCall("finish", { summary: "Fixed add." }),
+    ]);
+    await solveIssue({ issue, workspace, sandbox, coder: handleFor(model), mode: "single", maxSteps: 10, sink, runBaseline: false });
+    expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain("Files you have changed: none yet");
+    expect(JSON.stringify(model.doGenerateCalls[1].prompt)).toContain("Files you have changed: src/math.js");
+    expect(JSON.stringify(model.doGenerateCalls[2].prompt)).toContain("Last run_tests result: passed");
+  });
+
+  it("asks the reviewer again when it answers without a verdict", async () => {
+    const { workspace, sandbox, events, sink } = await setup();
+    const coder = scriptedModel([
+      toolCall("edit_file", { path: "src/math.js", oldText: "return a - b;", newText: "return a + b;" }),
+      toolCall("finish", { summary: "Fixed add." }),
+    ]);
+    const text = {
+      content: [{ type: "text" as const, text: "Looks fine to me." }],
+      finishReason: { unified: "stop" as const, raw: "stop" },
+      usage: { inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 5, text: 5, reasoning: 0 } },
+      warnings: [],
+    };
+    const reviewer = scriptedModel([text as unknown as ReturnType<typeof toolCall>, toolCall("submit_review", { verdict: "approve", feedback: "Correct fix." })]);
+    const result = await solveIssue({
+      issue,
+      workspace,
+      sandbox,
+      coder: handleFor(coder),
+      reviewer: handleFor(reviewer),
+      mode: "reviewer",
+      maxSteps: 10,
+      sink,
+      runBaseline: false,
+    });
+    expect(reviewer.doGenerateCalls[1].toolChoice).toEqual({ type: "tool", toolName: "submit_review" });
+    expect(result.review).toMatchObject({ verdict: "approve", submitted: true, feedback: "Correct fix." });
+    expect(events.some((e) => e.message.includes("without a verdict"))).toBe(true);
+  });
 });

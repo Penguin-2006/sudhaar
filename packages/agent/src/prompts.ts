@@ -80,3 +80,11 @@ export function reviewPrompt(issue: IssueInput, diff: string, testSummary: strin
     testSummary,
   ].join("\n");
 }
+
+export function progressNote(changedFiles: string[], lastTestPassed: boolean | null) {
+  return [
+    "Progress so far, kept up to date by the harness. Older tool output may have been trimmed, so trust this over your memory:",
+    `- Files you have changed: ${changedFiles.length ? changedFiles.join(", ") : "none yet"}`,
+    `- Last run_tests result: ${lastTestPassed === null ? "not run yet" : lastTestPassed ? "passed" : "failed"}`,
+  ].join("\n");
+}

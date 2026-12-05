@@ -2,7 +2,7 @@ import { generateText, hasToolCall, isStepCount, type ModelMessage } from "ai";
 import { compactMessages } from "./compact.js";
 import { isToolCallFormatError } from "./models.js";
 import type { EventSink } from "./events.js";
-import { coderInstructions, reviewerInstructions, reviewPrompt, type IssueInput } from "./prompts.js";
+import { coderInstructions, progressNote, reviewerInstructions, reviewPrompt, type IssueInput } from "./prompts.js";
 import type { Sandbox } from "./sandbox.js";
 import { coderTools, reviewerTools, type ReviewDecision, type ToolState } from "./tools.js";
 import type { Workspace } from "./workspace.js";
@@ -40,6 +40,12 @@ export async function runCoder(
   const budget = ctx.budget ?? DEFAULT_BUDGET;
   const tools = coderTools(options.workspace, options.sandbox, options.state, ctx.sink, budget.contextChars);
   options.state.finished = false;
+  const instructions = coderInstructions({ testCommand: options.sandbox.commands.test, maxSteps: options.maxSteps });
+  const progressText = () =>
+    progressNote(
+      options.workspace.changes().map((change) => (change.content === null ? `${change.path} (deleted)` : change.path)),
+      options.state.lastTest ? options.state.lastTest.exitCode === 0 : null,
+    );
   let messages = options.messages;
   let steps = 0;
   const usage = { inputTokens: 0, outputTokens: 0 };
@@ -54,7 +60,7 @@ export async function runCoder(
     try {
       const result = await generateText({
         model: ctx.handle.model,
-        instructions: coderInstructions({ testCommand: options.sandbox.commands.test, maxSteps: options.maxSteps }),
+        instructions,
         messages,
         tools,
         stopWhen: [hasToolCall("finish"), isStepCount(remaining)],
@@ -70,6 +76,7 @@ export async function runCoder(
           partialUsage.outputTokens += step.usage.outputTokens ?? 0;
         },
         prepareStep: ({ stepNumber, messages: current }) => ({
+          instructions: `${instructions}\n\n${progressText()}`,
           messages: compactMessages(current, budget.contextChars),
           ...(stepNumber >= remaining - 1 ? { toolChoice: { type: "tool" as const, toolName: "finish" as const } } : {}),
         }),
@@ -108,27 +115,53 @@ export async function runReviewer(
 ) {
   const budget = ctx.budget ?? DEFAULT_BUDGET;
   const decision: { value: ReviewDecision | null } = { value: null };
-  const result = await generateText({
+  const tools = reviewerTools(options.workspace, decision, ctx.sink, budget.contextChars);
+  const prompt = reviewPrompt(options.issue, options.diff, options.testSummary, options.authorSummary, Math.floor(budget.contextChars / 2));
+  const common = {
     model: ctx.handle.model,
     instructions: reviewerInstructions(),
-    prompt: reviewPrompt(options.issue, options.diff, options.testSummary, options.authorSummary, Math.floor(budget.contextChars / 2)),
-    tools: reviewerTools(options.workspace, decision, ctx.sink, budget.contextChars),
-    stopWhen: [hasToolCall("submit_review"), isStepCount(options.maxSteps)],
+    tools,
     toolCallConcurrency: 1,
     maxOutputTokens: budget.maxOutputTokens,
     maxRetries: ctx.maxRetries ?? 8,
     abortSignal: ctx.abortSignal,
     providerOptions: ctx.providerOptions,
+  };
+  const result = await generateText({
+    ...common,
+    prompt,
+    stopWhen: [hasToolCall("submit_review"), isStepCount(options.maxSteps)],
     prepareStep: ({ stepNumber, messages }) => ({
       messages: compactMessages(messages, budget.contextChars),
       ...(stepNumber >= options.maxSteps - 1 ? { toolChoice: { type: "tool" as const, toolName: "submit_review" as const } } : {}),
     }),
   });
+  let steps = result.steps.length;
+  const usage = { inputTokens: result.totalUsage.inputTokens ?? 0, outputTokens: result.totalUsage.outputTokens ?? 0 };
+  if (!decision.value) {
+    ctx.sink({ agent: "reviewer", kind: "status", message: "Reviewer answered without a verdict; asking it to submit one" });
+    const forced = await generateText({
+      ...common,
+      messages: compactMessages(
+        [
+          { role: "user", content: prompt },
+          ...(result.response.messages as ModelMessage[]),
+          { role: "user", content: "Submit your review now by calling submit_review." },
+        ],
+        budget.contextChars,
+      ),
+      toolChoice: { type: "tool", toolName: "submit_review" },
+      stopWhen: isStepCount(1),
+    });
+    steps += forced.steps.length;
+    usage.inputTokens += forced.totalUsage.inputTokens ?? 0;
+    usage.outputTokens += forced.totalUsage.outputTokens ?? 0;
+  }
   return {
     decision: decision.value ?? { verdict: "approve" as const, feedback: "The reviewer did not submit a verdict." },
     submitted: decision.value !== null,
-    usage: result.totalUsage,
-    steps: result.steps.length,
+    usage,
+    steps,
   };
 }
 

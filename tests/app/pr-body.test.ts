@@ -28,4 +28,9 @@ describe("pull request body", () => {
     expect(body).toContain("'''weird'''");
     expect(body.match(/```/g)).toHaveLength(2);
   });
+  it("does not call a missing review an approval", () => {
+    const body = pullRequestBody(run, { ...result, review: { verdict: "approve", feedback: "The reviewer did not submit a verdict.", rounds: 1, submitted: false } }, "alice");
+    expect(body).toContain("The reviewer did not give a verdict after 1 round(s).");
+    expect(body).not.toContain("Verdict: **approve**");
+  });
 });

@@ -80,7 +80,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
           {result.review ? (
             <div className="rounded-lg border border-neutral-200 bg-white p-4 text-sm">
               <p className="font-medium">
-                Reviewer: {result.review.verdict === "approve" ? "approved" : "requested changes"} after {result.review.rounds} round(s)
+                Reviewer: {!result.review.submitted ? "no verdict" : result.review.verdict === "approve" ? "approved" : "requested changes"} after {result.review.rounds} round(s)
               </p>
               <p className="mt-1 whitespace-pre-wrap text-neutral-700">{result.review.feedback}</p>
             </div>

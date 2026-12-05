@@ -197,7 +197,7 @@ export async function completeRun(run: Run, result: RunResult) {
   const tests = result.finalTests ? (result.finalTests.passed ? "tests pass" : "tests fail") : "tests were not run";
   const message =
     status === "awaiting_approval"
-      ? `A fix is ready for review: ${result.changes.length} file(s) changed, ${tests}${result.review ? `, reviewer: ${result.review.verdict.replace("_", " ")}` : ""}. A maintainer can approve it to open a pull request: ${runUrl(run.id)}`
+      ? `A fix is ready for review: ${result.changes.length} file(s) changed, ${tests}${result.review ? (result.review.submitted ? `, reviewer: ${result.review.verdict.replace("_", " ")}` : ", reviewer gave no verdict") : ""}. A maintainer can approve it to open a pull request: ${runUrl(run.id)}`
       : status === "no_changes"
         ? `Sudhaar did not make any changes.\n\n> ${result.summary.slice(0, 1_000).replace(/\n/g, "\n> ")}\n\nDetails: ${runUrl(run.id)}`
         : `Sudhaar's change was discarded: ${error}\n\nDetails: ${runUrl(run.id)}`;
@@ -284,7 +284,8 @@ export function pullRequestBody(run: Run, result: RunResult, approver: string) {
     lines.push("Tests were not run.");
   }
   if (result.review) {
-    lines.push("", "## Automated review", "", `Verdict: **${result.review.verdict.replace("_", " ")}** after ${result.review.rounds} round(s).`, "", result.review.feedback);
+    const verdict = result.review.submitted ? `Verdict: **${result.review.verdict.replace("_", " ")}**` : "The reviewer did not give a verdict";
+    lines.push("", "## Automated review", "", `${verdict} after ${result.review.rounds} round(s).`, "", result.review.feedback);
   }
   lines.push(
     "",
