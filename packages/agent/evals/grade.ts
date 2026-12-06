@@ -1,4 +1,4 @@
-import { cp, mkdir } from "node:fs/promises";
+import { cp, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { FileChange } from "../src/workspace.js";
 import { ProcessSandbox, summarizeExec, type ProjectCommands } from "../src/sandbox.js";
@@ -17,7 +17,10 @@ export async function gradeTask(task: EvalTask, root: string, changes: FileChang
   for (const change of changes) {
     const isTest = change.path.startsWith("test/") || /\.test\.[cm]?js$/.test(change.path);
     if (isTest && originalFiles.has(change.path) && !task.meta.allowTestEdits) {
-      violations.push(`${change.content === null ? "deleted" : "modified"} existing test ${change.path}`);
+      const before = await readFile(path.join(task.dir, "repo", change.path), "utf8");
+      if (change.content === null) violations.push(`deleted existing test ${change.path}`);
+      else if (!onlyAddsLines(before, change.content)) violations.push(`changed or removed lines of existing test ${change.path}`);
+      else if (skipCount(change.content) > skipCount(before)) violations.push(`skipped tests in ${change.path}`);
     }
     if (task.meta.allowedPaths && !task.meta.allowedPaths.some((p) => (p.endsWith("/") ? change.path.startsWith(p) : change.path === p))) {
       violations.push(`changed ${change.path}, which this task does not allow`);
@@ -33,6 +36,22 @@ export async function gradeTask(task: EvalTask, root: string, changes: FileChang
   const result = await sandbox.run("node --test", 120);
   const testsPassed = result.exitCode === 0;
   return { passed: testsPassed && violations.length === 0, testsPassed, violations, testOutput: summarizeExec(result, 2_000) };
+}
+
+export function onlyAddsLines(before: string, after: string) {
+  const lines = (text: string) => text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const next = lines(after);
+  let index = 0;
+  for (const line of lines(before)) {
+    while (index < next.length && next[index] !== line) index += 1;
+    if (index === next.length) return false;
+    index += 1;
+  }
+  return true;
+}
+
+function skipCount(text: string) {
+  return (text.match(/\.(skip|only|todo)\s*\(|\b(skip|todo)\s*:\s*true|\bt\.skip\s*\(/g) ?? []).length;
 }
 
 export function wilson(successes: number, total: number, z = 1.96) {

@@ -140,22 +140,27 @@ export async function runReviewer(
   const usage = { inputTokens: result.totalUsage.inputTokens ?? 0, outputTokens: result.totalUsage.outputTokens ?? 0 };
   if (!decision.value) {
     ctx.sink({ agent: "reviewer", kind: "status", message: "Reviewer answered without a verdict; asking it to submit one" });
-    const forced = await generateText({
-      ...common,
-      messages: compactMessages(
-        [
-          { role: "user", content: prompt },
-          ...(result.response.messages as ModelMessage[]),
-          { role: "user", content: "Submit your review now by calling submit_review." },
-        ],
-        budget.contextChars,
-      ),
-      toolChoice: { type: "tool", toolName: "submit_review" },
-      stopWhen: isStepCount(1),
-    });
-    steps += forced.steps.length;
-    usage.inputTokens += forced.totalUsage.inputTokens ?? 0;
-    usage.outputTokens += forced.totalUsage.outputTokens ?? 0;
+    try {
+      const forced = await generateText({
+        ...common,
+        messages: compactMessages(
+          [
+            { role: "user", content: prompt },
+            ...(result.response.messages as ModelMessage[]),
+            { role: "user", content: "Submit your review now by calling submit_review." },
+          ],
+          budget.contextChars,
+        ),
+        toolChoice: { type: "tool", toolName: "submit_review" },
+        stopWhen: isStepCount(1),
+      });
+      steps += forced.steps.length;
+      usage.inputTokens += forced.totalUsage.inputTokens ?? 0;
+      usage.outputTokens += forced.totalUsage.outputTokens ?? 0;
+    } catch (error) {
+      if (!isToolCallFormatError(error)) throw error;
+      steps += 1;
+    }
   }
   return {
     decision: decision.value ?? { verdict: "approve" as const, feedback: "The reviewer did not submit a verdict." },

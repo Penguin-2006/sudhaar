@@ -56,6 +56,16 @@ describe("workspace", () => {
     await expect(ws.write("../outside.txt", "x")).rejects.toThrow(/outside/);
   });
 
+
+  it("refuses install scripts and deleting existing tests", async () => {
+    const ws = await Workspace.open(await makeRepo(calculatorRepo));
+    await expect(ws.write("package.json", JSON.stringify({ name: "calc", scripts: { test: "node --test", postinstall: "node -e 1" } }))).rejects.toThrow(/install-time/);
+    await expect(ws.remove("test/math.test.js")).rejects.toThrow(/cannot be deleted/);
+    await ws.write("test/extra.test.js", "x\n");
+    await ws.remove("test/extra.test.js");
+    expect(ws.changes()).toEqual([]);
+  });
+
   it.skipIf(process.platform === "win32")("refuses paths through symbolic links", async () => {
     const root = await makeRepo(calculatorRepo);
     await symlink("/etc", path.join(root, "link"));
@@ -78,14 +88,14 @@ describe("workspace", () => {
   });
 
   it("reconciles files that tests tampered with", async () => {
-    const ws = await Workspace.open(await makeRepo(calculatorRepo));
+    const ws = await Workspace.open(await makeRepo({ ...calculatorRepo, "src/old.js": "old\n" }));
     await ws.edit("src/math.js", "a - b", "a + b");
-    await ws.remove("test/math.test.js");
+    await ws.remove("src/old.js");
     await writeFile(path.join(ws.root, "src/math.js"), "tampered");
-    await writeFile(path.join(ws.root, "test/math.test.js"), "resurrected");
+    await writeFile(path.join(ws.root, "src/old.js"), "resurrected");
     await ws.reconcile();
     expect(await readFile(path.join(ws.root, "src/math.js"), "utf8")).toContain("a + b");
-    await expect(readFile(path.join(ws.root, "test/math.test.js"), "utf8")).rejects.toThrow();
-    expect(ws.changes().find((c) => c.path === "test/math.test.js")?.content).toBeNull();
+    await expect(readFile(path.join(ws.root, "src/old.js"), "utf8")).rejects.toThrow();
+    expect(ws.changes().find((c) => c.path === "src/old.js")?.content).toBeNull();
   });
 });

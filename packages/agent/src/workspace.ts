@@ -1,7 +1,7 @@
 import { lstat, mkdir, readFile, readdir, realpath, rm, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createTwoFilesPatch } from "diff";
-import { IGNORED_DIRS, LIMITS, PolicyError, normalizeRepoPath, writeViolation, type PatchFile } from "./policy.js";
+import { IGNORED_DIRS, LIMITS, PolicyError, isTestPath, normalizeRepoPath, packageScriptViolation, writeViolation, type PatchFile } from "./policy.js";
 
 export type FileChange = PatchFile;
 
@@ -194,6 +194,10 @@ export class Workspace {
     if (existing && !existing.isFile()) throw new PolicyError(`${rel} exists and is not a regular file.`);
     await this.remember(rel, abs);
     const before = this.originals.get(rel) ?? null;
+    if (path.posix.basename(rel) === "package.json") {
+      const violation = packageScriptViolation(before, content);
+      if (violation) throw new PolicyError(violation);
+    }
     if (content.length > 0 && !content.endsWith("\n") && (before === null || before.endsWith("\n"))) {
       content += before?.endsWith("\r\n") ? "\r\n" : "\n";
     }
@@ -232,6 +236,9 @@ export class Workspace {
     const info = await lstat(abs).catch(() => null);
     if (!info || !info.isFile()) throw new PolicyError(`${rel} does not exist or is not a file.`);
     await this.remember(rel, abs);
+    if (isTestPath(rel) && this.originals.get(rel) !== null) {
+      throw new PolicyError("Existing test files cannot be deleted. If a test is wrong, explain why in your summary for the human reviewer.");
+    }
     await unlink(abs);
     this.current.set(rel, null);
     return { path: rel };

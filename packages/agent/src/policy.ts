@@ -62,6 +62,37 @@ export function writeViolation(repoPath: string): string | null {
   return null;
 }
 
+const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall", "prepare", "prepublish", "prepublishOnly", "prepack", "postpack"];
+
+function packageScripts(text: string | null): Record<string, unknown> {
+  if (!text) return {};
+  try {
+    const parsed = JSON.parse(text) as { scripts?: unknown };
+    return parsed && typeof parsed.scripts === "object" && parsed.scripts !== null ? (parsed.scripts as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function packageScriptViolation(before: string | null, after: string): string | null {
+  const old = packageScripts(before);
+  const next = packageScripts(after);
+  const changed = INSTALL_SCRIPTS.filter((name) => next[name] !== undefined && next[name] !== old[name]);
+  if (changed.length === 0) return null;
+  return `Adding or changing install-time scripts in package.json (${changed.join(", ")}) is not allowed: they run code on every install. Leave that to a human.`;
+}
+
+export function isTestPath(repoPath: string) {
+  const lower = repoPath.toLowerCase();
+  return (
+    /^(test|tests|__tests__)\//.test(lower) ||
+    lower.includes("/__tests__/") ||
+    /\.(test|spec)\.[cm]?[jt]sx?$/.test(lower) ||
+    /(^|\/)test_[^/]*\.py$/.test(lower) ||
+    /_test\.(py|go)$/.test(lower)
+  );
+}
+
 export type PatchFile = { path: string; content: string | null };
 
 export function validatePatch(files: PatchFile[]): string[] {

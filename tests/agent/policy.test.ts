@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeRepoPath, validatePatch, writeViolation } from "../../packages/agent/src/policy";
+import { isTestPath, normalizeRepoPath, packageScriptViolation, validatePatch, writeViolation } from "../../packages/agent/src/policy";
 
 describe("path policy", () => {
   it("normalizes relative paths", () => {
@@ -34,5 +34,19 @@ describe("path policy", () => {
     expect(validatePatch([{ path: "./src/a.js", content: "x" }]).join()).toMatch(/normalized/);
     expect(validatePatch([{ path: "a", content: "x" }, { path: "a", content: null }]).join()).toMatch(/twice/);
     expect(validatePatch([{ path: "big.txt", content: "x".repeat(300_000) }]).join()).toMatch(/larger/);
+  });
+  it("blocks new install-time scripts in package.json", () => {
+    const before = JSON.stringify({ scripts: { test: "node --test" } });
+    expect(packageScriptViolation(before, JSON.stringify({ scripts: { test: "vitest" } }))).toBeNull();
+    expect(packageScriptViolation(before, JSON.stringify({ scripts: { test: "node --test", postinstall: "node -e 1" } }))).toMatch(/postinstall/);
+    expect(packageScriptViolation(null, JSON.stringify({ scripts: { prepare: "x" } }))).toMatch(/prepare/);
+    expect(packageScriptViolation(JSON.stringify({ scripts: { prepare: "husky" } }), JSON.stringify({ scripts: { prepare: "husky" }, version: "2" }))).toBeNull();
+  });
+
+  it("recognises test files", () => {
+    expect(isTestPath("test/a.js")).toBe(true);
+    expect(isTestPath("src/a.spec.ts")).toBe(true);
+    expect(isTestPath("pkg/test_utils.py")).toBe(true);
+    expect(isTestPath("src/contest.js")).toBe(false);
   });
 });

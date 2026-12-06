@@ -43,6 +43,7 @@ describe("model helpers", () => {
   it("recognises Groq's malformed tool call error", () => {
     expect(isToolCallFormatError(groqToolError())).toBe(true);
     expect(isToolCallFormatError(new Error("rate limit"))).toBe(false);
+    expect(isToolCallFormatError(new Error("Failed after 2 attempts with non-retryable error: 'Tool choice is required, but model did not call a tool'"))).toBe(true);
   });
 
   it("retries a malformed tool call before giving up", async () => {

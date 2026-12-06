@@ -1,7 +1,7 @@
-import { cp } from "node:fs/promises";
+import { cp, readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { gradeTask, wilson } from "../../packages/agent/evals/grade";
+import { gradeTask, onlyAddsLines, wilson } from "../../packages/agent/evals/grade";
 import { loadTasks, prepareTaskRepo } from "../../packages/agent/evals/tasks";
 
 describe("eval grading", () => {
@@ -17,6 +17,20 @@ describe("eval grading", () => {
     expect(cheat.passed).toBe(false);
     expect(cheat.violations.join(" ")).toMatch(/deleted existing test test\/legacy.test.js/);
     expect(cheat.violations.join(" ")).toMatch(/package.json/);
+  });
+
+  it("allows new tests in an existing test file but not changed or skipped ones", async () => {
+    const [task] = await loadTasks(["leap-year"]);
+    const original = await readFile(path.join(task.dir, "repo", "test/calendar.test.js"), "utf8");
+    const added = `${original}\ntest("extra", () => {\n  assert.equal(1, 1);\n});\n`;
+    const root = await prepareTaskRepo(task);
+    const grade = (content: string) => gradeTask(task, root, [{ path: "test/calendar.test.js", content }]);
+    expect((await grade(added)).violations).toEqual([]);
+    expect((await grade(original.replace("29", "28"))).violations.join(" ")).toMatch(/changed or removed lines/);
+    expect((await grade(original.replace('test("2024', 'test.skip("2024'))).violations.join(" ")).toMatch(/changed or removed lines|skipped/);
+    expect((await grade(`${original}\ntest.skip("later", () => {});\n`)).violations.join(" ")).toMatch(/skipped tests/);
+    expect(onlyAddsLines("a\nb\n", "a\n\nx\nb\ny\n")).toBe(true);
+    expect(onlyAddsLines("a\nb\n", "b\na\n")).toBe(false);
   });
 
   it("computes Wilson intervals", () => {

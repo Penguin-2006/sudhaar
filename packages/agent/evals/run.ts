@@ -23,6 +23,7 @@ type Row = {
   seconds: number;
   review: string | null;
   error: string | null;
+  diff: string;
 };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -103,6 +104,7 @@ async function main() {
             seconds: Math.round((Date.now() - started) / 1000),
             review: result.review ? `${result.review.verdict} (${result.review.rounds})` : null,
             error: null,
+            diff: workspace.diff(),
           };
         } catch (error) {
           row = {
@@ -120,6 +122,7 @@ async function main() {
             seconds: Math.round((Date.now() - started) / 1000),
             review: null,
             error: error instanceof Error ? error.message : String(error),
+            diff: workspace.diff(),
           };
         }
         rows.push(row);
