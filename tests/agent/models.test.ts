@@ -44,6 +44,7 @@ describe("model helpers", () => {
     expect(isToolCallFormatError(groqToolError())).toBe(true);
     expect(isToolCallFormatError(new Error("rate limit"))).toBe(false);
     expect(isToolCallFormatError(new Error("Failed after 2 attempts with non-retryable error: 'Tool choice is required, but model did not call a tool'"))).toBe(true);
+    expect(isToolCallFormatError(new Error("Tool call validation failed: attempted to call tool 'json' which was not in request.tools"))).toBe(true);
   });
 
   it("retries a malformed tool call before giving up", async () => {

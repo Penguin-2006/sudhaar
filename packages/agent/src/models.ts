@@ -51,7 +51,7 @@ export function isToolCallFormatError(error: unknown) {
     : error instanceof Error
       ? error.message
       : String(error);
-  return /tool_use_failed|failed to parse tool call|failed to call a function|tool choice is required/i.test(text);
+  return /tool_use_failed|failed to parse tool call|failed to call a function|tool choice is required|tool call validation failed/i.test(text);
 }
 
 export function withFallback(primary: ProviderModel, fallback: ProviderModel | null, state: { fallbackCalls: number; formatRetries?: number }): LanguageModel {
