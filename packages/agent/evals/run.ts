@@ -24,6 +24,7 @@ type Row = {
   review: string | null;
   error: string | null;
   diff: string;
+  problems: string[];
 };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -74,6 +75,7 @@ async function main() {
         const commands = await detectCommands(root);
         const sandbox = values.docker ? createSandbox("docker", workspace.root, commands) : new ProcessSandbox(workspace.root, commands);
         let row: Row;
+        const problems: string[] = [];
         try {
           const result = await solveIssue({
             issue: { number: null, title: task.meta.title, body: task.issue, repo: `eval/${task.name}` },
@@ -85,7 +87,9 @@ async function main() {
             maxSteps: Number(values.steps),
             reasoning: settings.reasoning,
             budget: { contextChars: settings.contextChars, maxOutputTokens: settings.maxOutputTokens },
-            sink: () => {},
+            sink: (event) => {
+              if (event.kind === "error") problems.push(`${event.message}${event.detail ? `: ${event.detail}` : ""}`);
+            },
             runBaseline: false,
           });
           const grade: Grade = await gradeTask(task, root, workspace.changes(), commands);
@@ -105,6 +109,7 @@ async function main() {
             review: result.review ? `${result.review.verdict} (${result.review.rounds})` : null,
             error: null,
             diff: workspace.diff(),
+            problems,
           };
         } catch (error) {
           row = {
@@ -123,6 +128,7 @@ async function main() {
             review: null,
             error: error instanceof Error ? error.message : String(error),
             diff: workspace.diff(),
+            problems,
           };
         }
         rows.push(row);
@@ -153,14 +159,17 @@ async function main() {
         modes
           .map((mode) => {
             const subset = rows.filter((r) => r.task === task.name && r.mode === mode);
-            return `${subset.filter((r) => r.passed).length}/${subset.length}`;
+            const reviewerFailed = subset.some((r) => r.mode === "reviewer" && r.outcome === "changes" && r.review === null);
+            return `${subset.filter((r) => r.passed).length}/${subset.length}${reviewerFailed ? "*" : ""}`;
           })
           .join(" | ") +
         " |",
     );
   }
-  const markdown = [`## Sudhaar evals (${settings.coder.spec.raw})`, "", ...lines, ...taskLines, ""].join("\n");
-  console.log(`\n${markdown}`);
+  const footnote = rows.some((r) => r.mode === "reviewer" && r.outcome === "changes" && r.review === null)
+    ? ["", "\\* The reviewer failed in this run, so the coder's patch was graded without a review."]
+    : [];
+  const markdown = [`## Sudhaar evals (${settings.coder.spec.raw})`, "", ...lines, ...taskLines, ...footnote, ""].join("\n");  console.log(`\n${markdown}`);
   await mkdir(values.out, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   await writeFile(path.join(values.out, `eval-${stamp}.json`), JSON.stringify({ model: settings.coder.spec.raw, rows }, null, 2));
