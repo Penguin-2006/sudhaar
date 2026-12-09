@@ -169,7 +169,8 @@ async function main() {
   const footnote = rows.some((r) => r.mode === "reviewer" && r.outcome === "changes" && r.review === null)
     ? ["", "\\* The reviewer failed in this run, so the coder's patch was graded without a review."]
     : [];
-  const markdown = [`## Sudhaar evals (${settings.coder.spec.raw})`, "", ...lines, ...taskLines, ...footnote, ""].join("\n");  console.log(`\n${markdown}`);
+  const markdown = [`## Sudhaar evals (${settings.coder.spec.raw})`, "", ...lines, ...taskLines, ...footnote, ""].join("\n");
+  console.log(`\n${markdown}`);
   await mkdir(values.out, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   await writeFile(path.join(values.out, `eval-${stamp}.json`), JSON.stringify({ model: settings.coder.spec.raw, rows }, null, 2));

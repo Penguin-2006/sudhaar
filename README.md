@@ -2,6 +2,8 @@
 
 Sudhaar (सुधार, "fix" in Hindi) is a GitHub coding agent. Label an issue `sudhaar` and it reads the repository, makes a change, runs the tests in a locked-down sandbox and shows you the diff. A pull request is opened only after someone with write access clicks **Approve**.
 
+**Live:** https://sudhaar-smoky.vercel.app · **Try it on:** [sudhaar-demo](https://github.com/Penguin-2006/sudhaar-demo), a small repository with real bugs and ready-made issues, where Sudhaar's pull requests have been merged.
+
 It is built to be safe to point at real repositories and cheap to run: the agent runs on GitHub Actions, the web app runs on Vercel, the database is Neon Postgres and the model is Groq's free tier (Gemini optional).
 
 ## How it works
