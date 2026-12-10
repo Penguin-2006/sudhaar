@@ -45,7 +45,7 @@ jobs:
           args=(--modes "$MODES" --repeat "$REPEAT")
           if [ -n "$TASKS" ]; then args+=(--tasks "$TASKS"); fi
           npx tsx packages/agent/evals/run.ts "${args[@]}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: eval-results

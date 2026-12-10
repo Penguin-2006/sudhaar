@@ -84,7 +84,7 @@ On the Groq free tier a full comparison (12 tasks, two modes) needs more than on
 
 ### Full app
 
-Set the GitHub App variables in `.env` (see the setup guide), then:
+Set the GitHub App variables in `.env` (see GitHub App settings below), then:
 
 ```bash
 npm run dev
@@ -95,6 +95,13 @@ With `DISPATCH_MODE=none`, runs wait for you to start a worker yourself:
 ```bash
 SUDHAAR_RUN_ID=<id from the run page> npm run worker
 ```
+
+### GitHub App settings
+
+- Webhook URL: `https://<app>/api/github/webhook`, with a webhook secret
+- Callback URL: `https://<app>/api/auth/callback/github`
+- Repository permissions: Contents (read and write), Issues (read and write), Pull requests (read and write), Metadata (read)
+- Subscribe to events: Issues, Issue comment
 
 ## Configuration
 
